@@ -33,4 +33,3 @@ jobs:
           name: NeuroSprint-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-￼Enter
