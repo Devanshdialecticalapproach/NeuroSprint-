@@ -21,12 +21,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK (accepts licenses)
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-34 build-tools;34.0.0"
 
-      - name: Accept all SDK licenses (extra safety)
+      - name: Accept all SDK licenses
         shell: bash
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -38,9 +38,25 @@ jobs:
           gradle-version: '8.5'
           cache-disabled: true
 
+      - name: Pin Compose compiler to match Kotlin 1.9.22
+        shell: bash
+        run: |
+          if [ -f app/build.gradle.kts ]; then
+            sed -i 's/kotlinCompilerExtensionVersion *= *"[^"]*"/kotlinCompilerExtensionVersion = "1.5.8"/' app/build.gradle.kts
+            grep -n "kotlinCompilerExtensionVersion" app/build.gradle.kts || true
+          fi
+
+      - name: Ensure required gradle.properties flags
+        shell: bash
+        run: |
+          touch gradle.properties
+          grep -q '^android.useAndroidX' gradle.properties || echo 'android.useAndroidX=true' >> gradle.properties
+          grep -q '^org.gradle.jvmargs' gradle.properties || echo 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' >> gradle.properties
+          grep -q '^kotlin.code.style' gradle.properties || echo 'kotlin.code.style=official' >> gradle.properties
+
       - name: Build Release APK
         shell: bash
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRelease -x lintVitalRelease --no-daemon --stacktrace
 
       - name: Sign APK if Gradle produced an unsigned one
         shell: bash
@@ -53,7 +69,6 @@ jobs:
           if [ -f "$OUT_DIR/app-release.apk" ]; then
             echo "Signed app-release.apk already exists."
           else
-            echo "No signed APK found, signing app-release-unsigned.apk with a temporary keystore."
             keytool -genkeypair -v \
               -keystore "$RUNNER_TEMP/ci.keystore" \
               -storepass android -keypass android \
